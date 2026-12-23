@@ -20,6 +20,9 @@ abstract class BaseSeeder extends Seeder
 
     protected static ?Carbon $now = null;
 
+    /** @var list<int>|null */
+    protected static ?array $allUserIds = null;
+
     /** @var array<string,int>|null */
     protected static ?array $keyToId = null;
 
@@ -35,6 +38,7 @@ abstract class BaseSeeder extends Seeder
         self::$now = now()->startOfSecond();
         self::$keyToId = null;
         self::$friends = null;
+        self::$allUserIds = null;
     }
 
     protected static function now(): Carbon
@@ -119,11 +123,13 @@ abstract class BaseSeeder extends Seeder
     /** How active a user is on the platform (used to skew who posts / reacts / befriends). */
     protected static function activity(int $userId): int
     {
-        if ($userId === 1) {
+        $cast = self::ids(); // admin + the 14 Phase 1 demo users, whatever ids they got
+
+        if ($userId === ($cast['admin'] ?? null)) {
             return 2;
         }
-        if ($userId <= 15) {
-            return 8; // the Phase 1 demo cast
+        if (in_array($userId, $cast, true)) {
+            return 8;
         }
 
         return match (true) {
@@ -133,8 +139,8 @@ abstract class BaseSeeder extends Seeder
         };
     }
 
-    /** Phase 1 mock key ("sarah") => users.id */
-    protected static function id(string $key): int
+    /** @return array<string,int> Phase 1 mock key ("sarah", "admin", ...) => users.id */
+    protected static function ids(): array
     {
         if (self::$keyToId === null) {
             $usernames = array_column((require database_path('seeders/data/content.php'))['mock_users'], 2, 0);
@@ -146,7 +152,13 @@ abstract class BaseSeeder extends Seeder
             self::$keyToId['admin'] = (int) User::query()->where('username', 'admin')->value('id');
         }
 
-        return self::$keyToId[$key];
+        return self::$keyToId;
+    }
+
+    /** Phase 1 mock key ("sarah") => users.id */
+    protected static function id(string $key): int
+    {
+        return self::ids()[$key];
     }
 
     /** @return array<int,list<int>> user id => accepted friend ids */
@@ -196,9 +208,7 @@ abstract class BaseSeeder extends Seeder
                 $weights[$id] = self::activity($id);
             }
         } else {
-            static $all;
-            $all ??= User::query()->pluck('id')->all();
-            foreach ($all as $id) {
+            foreach (self::$allUserIds ??= User::query()->pluck('id')->all() as $id) {
                 $weights[$id] = self::activity($id);
             }
             foreach ($friends as $id) {

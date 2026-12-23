@@ -3,9 +3,10 @@
     <nav class="mt-9 space-y-1.5" aria-label="Main">
         <x-nav-link route="home" icon="home" label="Home" />
         <x-nav-link route="explore" icon="compass" label="Explore" />
-        <x-nav-link route="friends" icon="user-plus" label="Friends" :badge="count(config('mock.incoming'))" />
-        <x-nav-link route="messages" icon="message" label="Messages" badge="3" />
-        <x-nav-link route="notifications" icon="bell" label="Notifications" badge="5" />
+        @php $nav = app(\App\Support\NavCounts::class); @endphp
+        <x-nav-link route="friends" icon="user-plus" label="Friends" :badge="$nav->requests() ?: null" />
+        <x-nav-link route="messages" icon="message" label="Messages" :badge="$nav->messages() ?: null" />
+        <x-nav-link route="notifications" icon="bell" label="Notifications" :badge="$nav->notifications() ?: null" />
         <x-nav-link route="communities" icon="users" label="Communities" match="communities*" />
         <x-nav-link route="profile" icon="user" label="Profile" />
         <div class="relative" data-dropdown>
@@ -15,7 +16,9 @@
             <div data-dropdown-menu class="fade-in absolute bottom-full left-3 z-30 mb-2 hidden w-56 rounded-xl border border-line bg-elevated p-1.5 shadow-2xl">
                 <a href="{{ route('posts.create') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-soft hover:bg-card hover:text-ink"><x-icon name="pencil" size="w-4 h-4" />Create post</a>
                 <a href="{{ route('landing') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-soft hover:bg-card hover:text-ink"><x-icon name="globe" size="w-4 h-4" />About ConnectSphere</a>
-                <a href="{{ route('login') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-error hover:bg-error/10"><x-icon name="logout" size="w-4 h-4" />Log out</a>
+                <form method="POST" action="{{ route('logout') }}">@csrf
+                    <button type="submit" class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-error hover:bg-error/10"><x-icon name="logout" size="w-4 h-4" />Log out</button>
+                </form>
             </div>
         </div>
     </nav>

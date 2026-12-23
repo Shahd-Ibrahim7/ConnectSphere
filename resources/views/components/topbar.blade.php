@@ -1,7 +1,4 @@
-@php
-$users = config('mock.users'); $me = $users[config('mock.me')];
-$people = array_slice($users, 1, 8);
-@endphp
+@php $me = \App\Support\Ui::me(); @endphp
 <header class="sticky top-0 z-20 -mx-4 flex items-center gap-3 bg-main/85 px-4 py-4 backdrop-blur-xl lg:-mx-8 lg:px-8">
     <button type="button" data-drawer-open class="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-card text-soft hover:text-ink lg:hidden" aria-label="Open menu"><x-icon name="menu" /></button>
     <a href="{{ route('home') }}" class="shrink-0 lg:hidden"><img src="{{ asset('images/logo.svg') }}" alt="ConnectSphere" class="h-10 w-10 rounded-xl"></a>
@@ -15,19 +12,9 @@ $people = array_slice($users, 1, 8);
         </form>
         <div data-search-panel class="fade-in absolute inset-x-0 top-full z-30 mt-2 hidden overflow-hidden rounded-2xl border border-line bg-elevated p-2 shadow-2xl">
             <p class="px-3 pb-1 pt-2 text-xs font-medium text-mute">People</p>
-            @foreach ($people as $p)
-                <a href="{{ route('profile', $p['handle']) }}" data-search-item data-text="{{ strtolower($p['name'].' '.$p['handle'].' '.$p['job']) }}" class="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-card">
-                    <x-avatar :user="$p" size="h-9 w-9" />
-                    <span class="min-w-0"><span class="block truncate text-sm font-medium text-ink">{{ $p['name'] }}</span><span class="block truncate text-xs text-mute">{{ $p['job'] }}</span></span>
-                </a>
-            @endforeach
-            @foreach (config('mock.groups') as $g)
-                <a href="{{ route('communities.show', $g['slug']) }}" data-search-item data-text="{{ strtolower($g['name'].' group community') }}" class="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-card">
-                    <span class="grid h-9 w-9 place-items-center rounded-full bg-brand/20 text-accent"><x-icon name="users" size="w-4 h-4" /></span>
-                    <span class="truncate text-sm font-medium text-ink">{{ $g['name'] }}</span>
-                </a>
-            @endforeach
-            <p data-search-empty class="hidden px-3 py-4 text-sm text-mute">No matches. Press Enter to search everything.</p>
+            <div data-search-results></div>
+            <p data-search-hint class="px-3 py-3 text-sm text-mute">Type a name or username to find people.</p>
+            <a data-search-all href="{{ route('explore') }}" class="hidden items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-accent hover:bg-card"><x-icon name="search" size="w-4 h-4" /><span>Search posts and people</span></a>
         </div>
     </div>
 
@@ -45,14 +32,18 @@ $people = array_slice($users, 1, 8);
         <div data-dropdown-menu class="fade-in absolute right-0 top-full z-30 mt-2 hidden w-64 rounded-2xl border border-line bg-elevated p-2 shadow-2xl">
             <a href="{{ route('profile') }}" class="flex items-center gap-3 rounded-xl p-2.5 hover:bg-card">
                 <x-avatar :user="$me" size="h-11 w-11" />
-                <span class="min-w-0"><span class="block truncate font-semibold text-ink">{{ $me['name'] }}</span><span class="block truncate text-xs text-mute">View your profile</span></span>
+                <span class="min-w-0"><span class="block truncate font-semibold text-ink">{{ $me['name'] }}</span><span class="block truncate text-xs text-mute">&#64;{{ $me['handle'] }}</span></span>
             </a>
             <div class="my-1.5 h-px bg-line"></div>
             <a href="{{ route('posts.create') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-soft hover:bg-card hover:text-ink"><x-icon name="pencil" size="w-4 h-4" />Create post</a>
+            @if (auth()->user()->isAdmin())<a href="{{ route('admin') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-soft hover:bg-card hover:text-ink">Admin dashboard</a>@endif
+            <a href="{{ route('account') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-soft hover:bg-card hover:text-ink">Account settings</a>
             <a href="{{ route('notifications') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-soft hover:bg-card hover:text-ink"><x-icon name="bell" size="w-4 h-4" />Notifications</a>
             <button type="button" data-theme-toggle class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-soft hover:bg-card hover:text-ink sm:hidden"><x-icon name="moon" size="w-4 h-4" />Switch theme</button>
             <div class="my-1.5 h-px bg-line"></div>
-            <a href="{{ route('login') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-error hover:bg-error/10"><x-icon name="logout" size="w-4 h-4" />Log out</a>
+            <form method="POST" action="{{ route('logout') }}">@csrf
+                <button type="submit" class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm text-error hover:bg-error/10"><x-icon name="logout" size="w-4 h-4" />Log out</button>
+            </form>
         </div>
     </div>
 </header>

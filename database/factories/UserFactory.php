@@ -21,7 +21,9 @@ class UserFactory extends Factory
     {
         $first = fake()->firstName();
         $last = fake()->lastName();
-        $username = Str::lower($first.'.'.$last.fake()->unique()->numberBetween(1, 99999));
+        // names like O'Connor or Smith-Jones must still produce a valid username (letters, digits, dots, underscores)
+        $slug = fn (string $v) => Str::lower(preg_replace('/[^A-Za-z0-9]/', '', Str::ascii($v)) ?: 'user');
+        $username = $slug($first).'.'.$slug($last).fake()->unique()->numberBetween(1, 99999);
         $joined = fake()->dateTimeBetween('-400 days', '-120 days');
 
         return [

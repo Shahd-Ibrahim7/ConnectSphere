@@ -22,21 +22,22 @@
             <h1 class="text-3xl font-bold tracking-tight text-ink">Create your account</h1>
             <p class="mt-2 text-soft">It takes less than a minute.</p>
 
-            <form action="{{ route('home') }}" method="GET" data-validate data-redirect="{{ route('home') }}" class="mt-8 space-y-4" novalidate>
-                <x-input name="name" label="Full name" icon="user" placeholder="Yasmin Adel" data-rules="required|min:3" autocomplete="name" />
-                <x-input name="username" label="Username" icon="at" placeholder="yasmin.adel" data-rules="required|min:3|username" hint="Letters, numbers, dots and underscores only." autocomplete="username" />
-                <x-input name="reg_email" type="email" label="Email" icon="mail" placeholder="you@example.com" data-rules="required|email" autocomplete="email" />
+            <form action="{{ route('register.store') }}" method="POST" data-validate class="mt-8 space-y-4" novalidate>
+                @csrf
+                <x-input name="name" label="Full name" icon="user" placeholder="Yasmin Adel" :value="old('name')" :error="$errors->first('name')" data-rules="required|min:2" autocomplete="name" />
+                <x-input name="username" label="Username" icon="at" placeholder="yasmin.adel" :value="old('username')" :error="$errors->first('username')" data-rules="required|min:3|username" hint="Letters, numbers, dots and underscores only." autocomplete="username" />
+                <x-input name="email" type="email" label="Email" icon="mail" placeholder="you@example.com" :value="old('email')" :error="$errors->first('email')" data-rules="required|email" autocomplete="email" />
                 <div>
-                    <x-input name="reg_password" type="password" label="Password" icon="lock" placeholder="At least 8 characters" data-rules="required|min:8" autocomplete="new-password" />
+                    <x-input name="password" type="password" label="Password" icon="lock" placeholder="At least 8 characters" :error="$errors->first('password')" data-rules="required|min:8" autocomplete="new-password" />
                     <div class="mt-2 flex gap-1.5" aria-hidden="true" data-strength>
                         @for ($i = 0; $i < 4; $i++)<span class="h-1.5 flex-1 rounded-full bg-elevated transition-colors"></span>@endfor
                     </div>
-                    <p data-strength-label class="mt-1 text-xs text-mute">Use letters, numbers and symbols for a stronger password.</p>
+                    <p data-strength-label class="mt-1 text-xs text-mute">Use upper and lower case letters and numbers.</p>
                 </div>
-                <x-input name="confirm" type="password" label="Confirm password" icon="lock" placeholder="Repeat your password" data-rules="required|match:reg_password" autocomplete="new-password" />
+                <x-input name="password_confirmation" type="password" label="Confirm password" icon="lock" placeholder="Repeat your password" data-rules="required|match:password" autocomplete="new-password" />
                 <div>
-                    <label class="flex cursor-pointer items-start gap-2.5 text-sm text-soft"><input type="checkbox" data-field="terms" data-rules="checked" class="mt-0.5 h-4 w-4 rounded border-line bg-elevated accent-[var(--primary)]"> <span>I agree to the Terms of Service and Privacy Policy.</span></label>
-                    <p data-error-for="terms" class="mt-1 hidden text-xs text-error"></p>
+                    <label class="flex cursor-pointer items-start gap-2.5 text-sm text-soft"><input type="checkbox" name="terms" value="1" data-field="terms" data-rules="checked" @checked(old('terms')) class="mt-0.5 h-4 w-4 rounded border-line bg-elevated accent-[var(--primary)]"> <span>I agree to the Terms of Service and Privacy Policy.</span></label>
+                    <p data-error-for="terms" class="{{ $errors->has('terms') ? '' : 'hidden' }} mt-1 text-xs text-error">{{ $errors->first('terms') }}</p>
                 </div>
                 <x-button type="submit" size="lg" class="w-full">Create account</x-button>
             </form>

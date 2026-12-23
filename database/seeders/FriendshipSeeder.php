@@ -37,7 +37,7 @@ class FriendshipSeeder extends BaseSeeder
         foreach (['karim', 'hana', 'mostafa'] as $k) {
             $this->make(self::id($k), self::id('yasmin'), 'pending', self::id($k), recent: true);
         }
-        $firstGenerated = User::query()->where('id', '>', 15)->orderBy('id')->value('id');
+        $firstGenerated = User::query()->whereNotIn('id', array_values(self::ids()))->orderBy('id')->value('id');
         foreach ([self::id('salma'), $firstGenerated] as $target) {
             $this->make(self::id('yasmin'), $target, 'pending', self::id('yasmin'), recent: true);
         }

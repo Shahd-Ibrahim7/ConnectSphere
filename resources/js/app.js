@@ -1,5 +1,6 @@
 /* ConnectSphere — Phase 1 interactions (vanilla JS, no backend) */
 
+const baseUrl = document.querySelector('meta[name="base-url"]')?.content ?? '';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -69,13 +70,7 @@ document.addEventListener('click', (e) => {
         applyFilter(group.dataset.filterGroup);
     }
 
-    // Follow / add friend / join toggles
-    const follow = t.closest('[data-follow]');
-    if (follow) { const on = follow.dataset.on !== 'true'; follow.dataset.on = String(on); follow.textContent = on ? 'Following' : 'Follow'; toast(on ? 'You are now following this person' : 'Unfollowed'); }
-    const addFriend = t.closest('[data-add-friend]');
-    if (addFriend) { const on = addFriend.dataset.on !== 'true'; addFriend.dataset.on = String(on); addFriend.textContent = on ? 'Request sent' : 'Add friend'; toast(on ? 'Friend request sent' : 'Friend request cancelled'); }
-    const friendBtn = t.closest('[data-friend-btn]');
-    if (friendBtn) { const on = friendBtn.dataset.on !== 'true'; friendBtn.dataset.on = String(on); $('[data-friend-label]', friendBtn).textContent = on ? 'Request sent' : 'Add friend'; toast(on ? 'Friend request sent' : 'Friend request cancelled'); }
+    // Group join toggle (groups arrive in Phase 3B; still simulated)
     const join = t.closest('[data-join]');
     if (join) {
         const on = join.dataset.on !== 'true'; join.dataset.on = String(on); join.textContent = on ? 'Joined' : 'Join group';
@@ -84,17 +79,7 @@ document.addEventListener('click', (e) => {
         toast(on ? 'Welcome to the group!' : 'You left the group');
     }
 
-    // Friend requests
-    const ra = t.closest('[data-request-action]');
-    if (ra) handleRequest(ra);
-    const unfriend = t.closest('[data-unfriend]');
-    if (unfriend) { unfriend.closest('[data-filter-item]').remove(); bump('all', -1); toast('Friend removed'); }
-
     // Notifications
-    if (t.closest('[data-mark-all]')) {
-        $$('[data-note]').forEach((n) => n.dataset.unread = 'false');
-        updateUnread(); toast('All notifications marked as read');
-    }
     const note = t.closest('[data-note]');
     if (note && note.dataset.unread === 'true' && !t.closest('a, button')) { note.dataset.unread = 'false'; updateUnread(); }
 
@@ -151,31 +136,6 @@ $$('[data-live-filter]').forEach((input) => {
 });
 $$('[data-filter-group]').forEach((g) => applyFilter(g.dataset.filterGroup));
 
-/* ---------- Friends: requests ---------- */
-function bump(tab, delta) { const c = $(`[data-count="${tab}"]`); if (c) c.textContent = Math.max(0, Number(c.textContent) + delta); }
-function handleRequest(btn) {
-    const row = btn.closest('[data-request-row]');
-    const kind = row.dataset.requestRow;
-    const action = btn.dataset.requestAction;
-    if (kind === 'requests') {
-        $('[data-request-actions]', row).classList.add('hidden');
-        const res = $('[data-request-result]', row);
-        res.textContent = action === 'accept' ? 'You are now friends 🎉' : 'Request deleted';
-        res.classList.remove('hidden');
-        bump('requests', -1);
-        if (action === 'accept') bump('all', 1);
-        const sidebarBadge = $('[data-badge="friends"]');
-        if (sidebarBadge) { const n = Number(sidebarBadge.textContent) - 1; sidebarBadge.textContent = n; sidebarBadge.classList.toggle('hidden', n <= 0); }
-    } else {
-        bump('sent', -1); toast('Request cancelled');
-    }
-    setTimeout(() => {
-        row.remove();
-        const list = $(`[data-list="${kind}"]`);
-        if (list && !list.children.length) $(`[data-empty="${kind}"]`)?.classList.remove('hidden');
-    }, kind === 'requests' ? 1400 : 150);
-}
-
 /* ---------- Notifications ---------- */
 function updateUnread() {
     const n = $$('[data-note][data-unread="true"]').length;
@@ -185,20 +145,35 @@ function updateUnread() {
     applyFilter('notes');
 }
 
-/* ---------- Dropdown-less: search suggestions ---------- */
+/* ---------- Top-bar search: live user suggestions from the database ---------- */
 const searchInput = $('[data-search]');
 if (searchInput) {
     const panel = $('[data-search-panel]');
-    const items = $$('[data-search-item]');
-    const empty = $('[data-search-empty]');
-    const run = () => {
-        const q = searchInput.value.trim().toLowerCase();
-        let n = 0;
-        items.forEach((i) => { const ok = !q || i.dataset.text.includes(q); i.classList.toggle('hidden', !ok); if (ok) n++; });
-        empty.classList.toggle('hidden', n > 0);
+    const results = $('[data-search-results]');
+    const hint = $('[data-search-hint]');
+    const all = $('[data-search-all]');
+    const url = body.dataset.searchUrl;
+    let timer; let seq = 0;
+    const render = (users, q) => {
+        results.innerHTML = users.map((u) => `<a href="${esc(u.url)}" class="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-card"><img src="${esc(u.avatar)}" alt="" class="h-9 w-9 rounded-full object-cover"><span class="min-w-0"><span class="block truncate text-sm font-medium text-ink">${esc(u.name)}</span><span class="block truncate text-xs text-mute">${esc(u.job || '@' + u.username)}</span></span></a>`).join('');
+        hint.classList.toggle('hidden', users.length > 0 || !q);
+        hint.textContent = q ? 'No people found.' : 'Type a name or username to find people.';
+        all.classList.toggle('hidden', !q); all.classList.toggle('flex', !!q);
+        $('span', all).textContent = q ? `Search posts and people for “${q}”` : '';
+        all.href = `/explore?q=${encodeURIComponent(q)}`;
     };
-    searchInput.addEventListener('focus', () => { run(); panel.classList.remove('hidden'); });
-    searchInput.addEventListener('input', run);
+    const run = async () => {
+        const q = searchInput.value.trim(); const mine = ++seq;
+        if (!q) return render([], '');
+        try {
+            const res = await fetch(`${url}?q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+            if (!res.ok) throw new Error(res.status);
+            const users = await res.json();
+            if (mine === seq) render(users, q);
+        } catch (e) { if (mine === seq) { results.innerHTML = ''; hint.classList.remove('hidden'); hint.textContent = 'Search is unavailable right now.'; } }
+    };
+    searchInput.addEventListener('focus', () => { panel.classList.remove('hidden'); });
+    searchInput.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 200); });
     document.addEventListener('click', (e) => { if (!e.target.closest('[data-search-wrap]')) panel.classList.add('hidden'); });
 }
 
@@ -232,10 +207,36 @@ function setReaction(post, key) {
     $('[data-picker]', post)?.removeAttribute('data-open');
 }
 
+async function react_(post, key) {
+    const previous = $('[data-like-btn]', post).dataset.current || null;
+    setReaction(post, key);
+    const id = post.dataset.postId;
+    if (!/^\d+$/.test(id)) return; // demo cards have no database row
+    try {
+        const res = await fetch(`${baseUrl}/posts/${id}/reaction`, {
+            method: key ? 'PUT' : 'DELETE',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').content },
+            body: key ? JSON.stringify({ type: key }) : null,
+        });
+        if (!res.ok) throw new Error(res.status);
+        $('[data-reaction-count]', post).textContent = (await res.json()).count.toLocaleString('en-US');
+    } catch {
+        setReaction(post, previous);
+        toast('Could not save your reaction');
+    }
+}
+document.querySelectorAll('[data-post][data-mine]').forEach((p) => p.dataset.mine && setReaction(p, p.dataset.mine));
+
+const send = (url) => fetch(url, { method: 'POST', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').content } })
+    .then((res) => { if (!res.ok) throw new Error(res.status); });
+document.querySelectorAll('[data-post][data-saved="1"] [data-bookmark]').forEach((b) => {
+    b.dataset.on = 'true'; b.classList.add('text-accent'); b.classList.remove('text-soft'); $('svg', b).setAttribute('fill', 'currentColor');
+});
+
 function postClick(post, t) {
     const react = t.closest('[data-picker] [data-reaction]');
-    if (react) { return setReaction(post, react.dataset.reaction === $('[data-like-btn]', post).dataset.current ? null : react.dataset.reaction); }
-    if (t.closest('[data-like-btn]')) { const cur = $('[data-like-btn]', post).dataset.current; return setReaction(post, cur ? null : 'like'); }
+    if (react) { return void react_(post, react.dataset.reaction === $('[data-like-btn]', post).dataset.current ? null : react.dataset.reaction); }
+    if (t.closest('[data-like-btn]')) { const cur = $('[data-like-btn]', post).dataset.current; return void react_(post, cur ? null : 'like'); }
 
     if (t.closest('[data-toggle-comments]')) {
         const box = $('[data-comments]', post);
@@ -248,17 +249,24 @@ function postClick(post, t) {
         const btn = $('[data-bookmark]', post); const on = btn.dataset.on !== 'true';
         btn.dataset.on = String(on); btn.classList.toggle('text-accent', on); btn.classList.toggle('text-soft', !on);
         $('svg', btn).setAttribute('fill', on ? 'currentColor' : 'none');
+        if (/^\d+$/.test(post.dataset.postId)) send(`${baseUrl}/posts/${post.dataset.postId}/bookmark`).catch(() => toast('Could not save'));
         return toast(on ? 'Post saved' : 'Removed from saved');
     }
     const copy = t.closest('[data-copy-link]');
     if (copy) {
         const url = new URL(copy.dataset.copyLink, location.origin).href;
+        if (/^\d+$/.test(post.dataset.postId)) send(`${baseUrl}/posts/${post.dataset.postId}/share`).catch(() => {});
         (navigator.clipboard?.writeText(url) || Promise.reject()).then(() => toast('Link copied to clipboard'), () => toast(url));
         return;
     }
     if (t.closest('[data-hide-post]')) { post.remove(); return toast('Post hidden'); }
     if (t.closest('[data-delete-post]')) { post.remove(); return toast('Post deleted'); }
-    if (t.closest('[data-report-post]')) return toast('Thanks, we will review this post');
+    if (t.closest('[data-report-post]')) {
+        const reason = prompt('Why are you reporting this post?')?.trim();
+        if (!reason) return;
+        return void fetch(`${baseUrl}/report/post/${post.dataset.postId}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').content }, body: JSON.stringify({ reason }) })
+            .then((res) => toast(res.ok ? 'Thanks, we will review this post' : 'Could not send the report'));
+    }
 
     const cl = t.closest('[data-comment-like]');
     if (cl) {
@@ -268,7 +276,7 @@ function postClick(post, t) {
         return;
     }
     const reply = t.closest('[data-reply]');
-    if (reply) { const input = $('[data-comment-input]', post); input.value = `${reply.dataset.reply} `; input.focus(); input.dispatchEvent(new Event('input')); }
+    if (reply) { const input = $('[data-comment-input]', post); $('[name="parent_id"]', post).value = reply.dataset.parent; input.value = `${reply.dataset.reply} `; input.focus(); input.dispatchEvent(new Event('input')); }
 }
 
 // Long-press (touch) opens the reaction picker
@@ -283,9 +291,25 @@ document.addEventListener('touchend', () => clearTimeout(pressTimer));
 document.addEventListener('input', (e) => {
     if (e.target.matches('[data-comment-input]')) $('[data-comment-send]', e.target.closest('form')).disabled = !e.target.value.trim();
 });
+// An emptied comment box is no longer a reply.
+document.addEventListener('input', (e) => {
+    if (e.target.matches('[data-comment-input]') && !e.target.value.trim()) {
+        const parent = e.target.form?.elements.parent_id;
+        if (parent) parent.value = '';
+    }
+});
+
 document.addEventListener('submit', (e) => {
     const form = e.target;
-    if (form.matches('[data-comment-form]')) {
+    if (form.matches('[data-report]')) {
+        const reason = prompt('Why are you reporting this?')?.trim();
+        if (reason) form.elements.reason.value = reason; else e.preventDefault();
+    }
+    if (form.matches('[data-edit-comment]')) {
+        const body = prompt('Edit comment', form.dataset.editComment)?.trim();
+        if (body) form.elements.body.value = body; else e.preventDefault();
+    }
+    if (form.matches('[data-comment-form]:not([action])')) {
         e.preventDefault();
         const input = $('[data-comment-input]', form); const text = input.value.trim(); if (!text) return;
         const post = form.closest('[data-post]');
@@ -296,23 +320,7 @@ document.addEventListener('submit', (e) => {
         const c = $('[data-comment-count]', post); c.textContent = Number(c.textContent) + 1;
         input.value = ''; $('[data-comment-send]', form).disabled = true;
     }
-    if (form.matches('[data-chat-form]')) {
-        e.preventDefault();
-        const input = $('[data-chat-input]', form); const text = input.value.trim(); if (!text) return;
-        const log = $('[data-chat-log]', form.closest('[data-tab-panel]'));
-        const row = document.createElement('div');
-        row.className = 'fade-in flex justify-end';
-        row.innerHTML = `<p class="max-w-[78%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-[15px] text-white">${esc(text)}</p>`;
-        log.appendChild(row); log.scrollTop = log.scrollHeight; input.value = '';
-    }
-    if (form.matches('[data-story-reply]')) { e.preventDefault(); $('input', form).value = ''; toast('Reply sent'); }
-    if (form.matches('[data-edit-profile]')) {
-        e.preventDefault();
-        const name = $('#edit_name', form).value.trim(); const bio = $('#edit_bio', form).value.trim();
-        if (name) $$('[data-profile-name]').forEach((n) => n.textContent = name);
-        $$('[data-profile-bio], [data-profile-bio-about]').forEach((n) => n.textContent = bio);
-        const m = form.closest('[role="dialog"]'); m.classList.add('hidden'); m.classList.remove('flex'); toast('Profile updated (preview only)');
-    }
+    if (form.matches('[data-story-reply]')) { e.preventDefault(); $('input', form).value = ''; toast('Story replies are not available yet'); }
     if (form.matches('[data-new-group]')) {
         e.preventDefault();
         const name = $('#group_name', form).value.trim();
@@ -333,6 +341,7 @@ $$('[data-composer]').forEach((box) => {
     const privacy = $('[data-composer-privacy]', box);
     const feelingEl = $('[data-composer-feeling]', box);
     const tpl = $('[data-post-template]', box);
+    const demo = box.hasAttribute('data-demo');
     const live = box.closest('[data-live]') || box.hasAttribute('data-live');
     const livePanel = $('[data-live-preview]');
     let feeling = '';
@@ -370,7 +379,15 @@ $$('[data-composer]').forEach((box) => {
         if (fe) { feeling = fe.dataset.feeling; feelingEl.textContent = `Feeling ${feeling}`; feelingEl.classList.remove('hidden'); refresh(); }
     });
 
-    submit.addEventListener('click', () => {
+    if (!demo) {
+        // real form: add the chosen feeling to the text, then let the browser submit it (and block double clicks)
+        box.addEventListener('submit', () => {
+            if (feeling) text.value = `${text.value.trim()}\n— feeling ${feeling}`.trim();
+            submit.disabled = true;
+        });
+    }
+
+    if (demo) submit.addEventListener('click', () => {
         const feed = $('[data-feed]'); if (!feed || !tpl) return;
         const raw = text.value.trim() + (feeling ? `\n— feeling ${feeling}` : '');
         let html = tpl.innerHTML;
@@ -414,11 +431,9 @@ $$('form[data-validate]').forEach((form) => {
     const fields = $$('[data-rules]', form);
     fields.forEach((f) => f.addEventListener('blur', () => validateField(f)));
     form.addEventListener('submit', (e) => {
-        e.preventDefault();
         const ok = fields.map(validateField).every(Boolean);
-        if (!ok) { fields.find((f) => f.classList.contains('border-error') || (f.type === 'checkbox' && !f.checked))?.focus(); return; }
-        toast('Welcome to ConnectSphere!');
-        setTimeout(() => { location.href = form.dataset.redirect; }, 600);
+        if (!ok) { e.preventDefault(); fields.find((f) => f.classList.contains('border-error') || (f.type === 'checkbox' && !f.checked))?.focus(); }
+        // valid: the browser submits the form to the server; the server validates again
     });
 });
 document.addEventListener('click', (e) => {
@@ -426,7 +441,7 @@ document.addEventListener('click', (e) => {
     const input = $(`[data-field="${b.dataset.togglePassword}"]`);
     input.type = input.type === 'password' ? 'text' : 'password';
 });
-const pw = $('[data-field="reg_password"]');
+const pw = $('[data-field="password"]') && $('[data-strength]') ? $('[data-field="password"]') : null;
 if (pw) {
     pw.addEventListener('input', () => {
         const v = pw.value;
@@ -439,11 +454,17 @@ if (pw) {
 
 /* ---------- Stories ---------- */
 let stories = []; let storyIdx = 0; let storyTimer;
-function loadStories() { stories = $$('[data-story]').map((s) => ({ name: s.dataset.name, avatar: s.dataset.avatar, image: s.dataset.image })); }
+function loadStories() { stories = $$('[data-story]').map((s) => ({ id: s.dataset.id, name: s.dataset.name, avatar: s.dataset.avatar, image: s.dataset.image })); }
 function showStory(i) {
     const v = $('#story-viewer'); if (!v || !stories[i]) return;
     storyIdx = i; const s = stories[i];
     $('[data-story-img]', v).src = s.image; $('[data-story-avatar]', v).src = s.avatar; $('[data-story-name]', v).textContent = s.name;
+    fetch(`${baseUrl}/stories/${s.id}/view`, { method: 'POST', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').content } })
+        .then((res) => { if (!res.ok) throw new Error(res.status); return res.json(); })
+        .then(({ viewers }) => {
+            if (viewers && storyIdx === i) $('[data-story-name]', v).textContent = `${s.name} · ${viewers.length} views${viewers.length ? `: ${viewers.join(', ')}` : ''}`;
+        })
+        .catch(() => toast('This story is no longer available'));
     const bar = $('[data-story-progress]', v); bar.classList.remove('progress-run'); void bar.offsetWidth; bar.classList.add('progress-run');
     clearTimeout(storyTimer); storyTimer = setTimeout(() => (i + 1 < stories.length ? showStory(i + 1) : closeStory()), 5000);
 }
@@ -451,9 +472,11 @@ function openStory(i) { loadStories(); const v = $('#story-viewer'); v.classList
 function stepStory(d) { const n = storyIdx + d; if (n >= 0 && n < stories.length) showStory(n); else if (n >= stories.length) closeStory(); }
 function closeStory() { clearTimeout(storyTimer); const v = $('#story-viewer'); v?.classList.add('hidden'); v?.classList.remove('flex'); }
 document.addEventListener('change', (e) => {
-    if (!e.target.matches('[data-add-story]')) return;
-    const f = e.target.files[0]; if (!f || !f.type.startsWith('image/')) return;
-    const url = URL.createObjectURL(f);
-    stories = [{ name: 'Your story', avatar: me.avatar, image: url }]; storyIdx = 0;
-    const v = $('#story-viewer'); v.classList.remove('hidden'); v.classList.add('flex'); showStory(0);
+    if (e.target.matches('[data-add-story]') && e.target.files.length) e.target.form.submit();
 });
+
+/* ---------- Server flash messages & modals re-opened after validation errors ---------- */
+$$('[data-flash]').forEach((el, i) => setTimeout(() => toast(el.dataset.flash), 150 + i * 300));
+$$('[data-autoopen]').forEach((m) => { m.classList.remove('hidden'); m.classList.add('flex'); });
+
+document.querySelectorAll('[data-chat-log]').forEach((log) => { log.scrollTop = log.scrollHeight; });

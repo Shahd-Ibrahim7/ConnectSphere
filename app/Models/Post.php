@@ -77,7 +77,7 @@ class Post extends Model
     {
         $friendOf = fn ($col) => Friendship::query()->select($col)->where('status', FriendshipStatus::Accepted->value);
 
-        return $q->where(function (Builder $w) use ($viewer) {
+        return $q->whereNotIn('posts.user_id', $viewer->hiddenIds())->where(function (Builder $w) use ($viewer) {
             $w->where('posts.user_id', $viewer->id)
                 ->orWhere(fn (Builder $p) => $p->whereNull('posts.group_id')->where('posts.visibility', Visibility::Public->value))
                 ->orWhere(function (Builder $p) use ($viewer) {

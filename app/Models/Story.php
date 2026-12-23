@@ -33,6 +33,14 @@ class Story extends Model
         return $this->belongsToMany(User::class, 'story_views')->withPivot('viewed_at');
     }
 
+    /** Stories are for the author and accepted friends only. */
+    public function scopeVisibleTo(Builder $q, User $viewer): Builder
+    {
+        $friends = app(\App\Services\FriendshipService::class)->friends($viewer)->pluck('id');
+
+        return $q->whereIn('user_id', $friends->push($viewer->id));
+    }
+
     public function scopeActive(Builder $q): Builder
     {
         return $q->where('expires_at', '>', now());

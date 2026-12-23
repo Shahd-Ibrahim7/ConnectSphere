@@ -13,8 +13,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
-class User extends Authenticatable
+class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVerifyEmail
 {
+    use \Illuminate\Notifications\RoutesNotifications; // mail only; the app has its own notifications table
+
     /** @use HasFactory<UserFactory> */
     use HasFactory;
 
@@ -58,6 +60,13 @@ class User extends Authenticatable
     public function reactions(): HasMany
     {
         return $this->hasMany(Reaction::class);
+    }
+
+    /** Ids hidden from me: people I blocked and people who blocked me. */
+    public function hiddenIds(): array
+    {
+        return \Illuminate\Support\Facades\DB::table('user_blocks')->where('blocker_id', $this->id)->pluck('blocked_id')
+            ->merge(\Illuminate\Support\Facades\DB::table('user_blocks')->where('blocked_id', $this->id)->pluck('blocker_id'))->all();
     }
 
     public function stories(): HasMany

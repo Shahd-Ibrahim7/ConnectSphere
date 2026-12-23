@@ -3,7 +3,7 @@
 
 @section('content')
 @php
-$u = config('mock.users');
+$u = array_fill_keys(['sarah','ali','mona','omar','nour','dina','karim'], ['name' => 'Member', 'handle' => '', 'avatar_url' => asset(\App\Support\Ui::DEFAULT_AVATAR)]);
 $features = [
  ['home', 'A feed that feels personal', 'Posts from you and your friends in time order, with live reaction and comment counts.'],
  ['users', 'Friends, not followers', 'Send requests, accept the ones you want and keep your circle close.'],
@@ -52,7 +52,7 @@ $features = [
             <x-card pad="p-0" class="overflow-hidden shadow-2xl">
                 <div class="flex items-center gap-3 p-5">
                     <x-avatar :user="$u['sarah']" size="h-12 w-12" online />
-                    <div><p class="font-semibold text-ink">Sarah Ahmed</p><p class="text-[13px] text-mute">2h ago · Public</p></div>
+                    <div><p class="font-semibold text-ink">A member</p><p class="text-[13px] text-mute">2h ago · Public</p></div>
                 </div>
                 <p class="px-5 pb-3 text-[17px] text-ink">Good vibes only ✨💜</p>
                 <img src="{{ asset('images/posts/sunset.svg') }}" alt="Sunset skyline" class="aspect-[16/9] w-full object-cover">
@@ -62,7 +62,7 @@ $features = [
                 </div>
             </x-card>
             <div class="absolute -left-4 top-24 hidden items-center gap-3 rounded-2xl border border-line bg-elevated p-3 pr-5 shadow-2xl sm:flex md:-left-10">
-                <x-avatar :user="$u['dina']" size="h-10 w-10" /><div><p class="text-sm font-semibold text-ink">Dina Mahmoud</p><p class="text-xs text-mute">sent you a friend request</p></div>
+                <x-avatar :user="$u['dina']" size="h-10 w-10" /><div><p class="text-sm font-semibold text-ink">New connection</p><p class="text-xs text-mute">sent you a friend request</p></div>
             </div>
             <div class="absolute -right-3 bottom-16 hidden items-center gap-2 rounded-2xl border border-line bg-elevated px-4 py-3 shadow-2xl sm:flex md:-right-8">
                 <x-icon name="flame" size="w-5 h-5 text-orange-400" fill="currentColor" :stroke="1" /><span class="text-sm font-semibold text-accent">#ConnectSphere</span><span class="text-xs text-mute">61K posts</span>
@@ -99,10 +99,10 @@ $features = [
             <x-button :href="route('communities')" variant="secondary">Browse communities</x-button>
         </div>
         <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            @foreach (array_slice(config('mock.groups'), 0, 3) as $g)
-                <a href="{{ route('communities.show', $g['slug']) }}" class="group overflow-hidden rounded-2xl border border-line bg-card transition hover:border-accent/50">
-                    <img src="{{ asset('images/covers/'.$g['cover']) }}" alt="" class="h-32 w-full object-cover transition duration-500 group-hover:scale-105">
-                    <div class="p-5"><h3 class="font-semibold text-ink">{{ $g['name'] }}</h3><p class="mt-1 text-sm text-mute">{{ number_format($g['members']) }} members</p></div>
+            @foreach (\App\Models\Group::where('privacy', 'public')->withCount('memberships')->orderByDesc('memberships_count')->limit(3)->get() as $g)
+                <a href="{{ route('communities.show', $g->slug) }}" class="group overflow-hidden rounded-2xl border border-line bg-card transition hover:border-accent/50">
+                    <img src="{{ asset($g->cover_path ?? 'images/covers/cover1.svg') }}" alt="" class="h-32 w-full object-cover transition duration-500 group-hover:scale-105">
+                    <div class="p-5"><h3 class="font-semibold text-ink">{{ $g->name }}</h3><p class="mt-1 text-sm text-mute">{{ number_format($g->memberships_count) }} members</p></div>
                 </a>
             @endforeach
         </div>

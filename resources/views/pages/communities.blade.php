@@ -2,7 +2,6 @@
 @section('title', 'Communities')
 
 @section('content')
-@php $groups = config('mock.groups'); $mine = array_filter($groups, fn ($g) => $g['joined']); @endphp
 <div class="flex flex-wrap items-end justify-between gap-3">
     <div><h1 class="text-2xl font-bold text-ink">Communities</h1><p class="mt-1 text-soft">Find groups around the things you care about.</p></div>
     <x-button icon="plus" data-modal-open="new-group">Create group</x-button>
@@ -24,15 +23,17 @@
 </div>
 <p data-filter-empty="groups" class="hidden rounded-2xl border border-dashed border-line p-10 text-center text-soft">No communities match. Try another keyword or create your own.</p>
 
-<div id="new-group" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Create group">
+<div id="new-group" @if ($errors->any()) data-autoopen @endif class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Create group">
     <div data-modal-close class="absolute inset-0"></div>
-    <form data-new-group class="fade-in relative w-full max-w-md rounded-2xl border border-line bg-card p-6 shadow-2xl">
+    <form method="POST" action="{{ route('communities.store') }}" class="fade-in relative w-full max-w-md rounded-2xl border border-line bg-card p-6 shadow-2xl">
         <div class="mb-5 flex items-center justify-between"><h2 class="text-xl font-semibold text-ink">Create a group</h2><button type="button" data-modal-close class="grid h-9 w-9 place-items-center rounded-full text-soft hover:bg-elevated" aria-label="Close"><x-icon name="x" /></button></div>
-        <div class="space-y-4">
-            <x-input name="group_name" label="Group name" icon="users" placeholder="e.g. Alexandria Runners" />
-            <div class="space-y-1.5"><label for="group_about" class="text-sm font-medium text-soft">What is it about?</label>
-                <textarea id="group_about" rows="3" class="w-full resize-none rounded-xl border border-line bg-elevated p-4 text-sm text-ink placeholder:text-mute focus:border-accent focus:outline-none focus:ring-4 focus:ring-brand/20" placeholder="A short description"></textarea></div>
-        </div>
+        <div class="space-y-4">@csrf
+<input name="name" required maxlength="100" placeholder="Group name" value="{{ old('name') }}" class="w-full rounded-xl border border-line bg-elevated p-3 text-sm text-ink focus:border-accent focus:outline-none">
+<textarea name="description" required rows="3" placeholder="What is it about?" class="w-full rounded-xl border border-line bg-elevated p-3 text-sm text-ink focus:border-accent focus:outline-none">{{ old('description') }}</textarea>
+<select name="category" class="w-full rounded-xl border border-line bg-elevated p-3 text-sm text-ink focus:border-accent focus:outline-none">@foreach (['tech', 'creative', 'lifestyle'] as $o)<option value="{{ $o }}" @selected(old('category') === $o)>{{ ucfirst($o) }}</option>@endforeach</select>
+<select name="privacy" class="w-full rounded-xl border border-line bg-elevated p-3 text-sm text-ink focus:border-accent focus:outline-none">@foreach (['public', 'private'] as $o)<option value="{{ $o }}" @selected(old('privacy') === $o)>{{ ucfirst($o) }}</option>@endforeach</select>
+@foreach ($errors->all() as $e)<p class="text-sm text-error">{{ $e }}</p>@endforeach
+</div>
         <div class="mt-6 flex justify-end gap-2"><x-button variant="ghost" data-modal-close>Cancel</x-button><x-button type="submit">Create group</x-button></div>
     </form>
 </div>
